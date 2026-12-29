@@ -25,6 +25,7 @@ It publishes the following [tide data](https://signalk.org/specification/1.7.0/d
 * `environment.tide.datum` — the vertical datum the tide heights and `environment.depth.belowChartDatum` are measured from, such as `MLLW`, `LAT` or `CD`. This is the tide station's chart datum. For the rare station without one it is `MSL`, and only the tide heights use it.
 * `environment.tide.state` — tide trend, `rising` or `falling`
 * `environment.tide.timeToNextExtreme` — seconds until the next high or low water
+* `environment.tide.coefficient` — French tidal coefficient of the nearest high water, with the `local` and `shom` sources only
 
 `heightHigh` and `timeHigh` are the next high water, and `heightLow` and `timeLow` the next low water, whichever comes first. When the forecast has none of a kind left (its seven days ran out before the plugin refreshed it), that kind, `state` and `timeToNextExtreme` are `null`.
 
@@ -64,6 +65,27 @@ $ curl http://localhost:3000/signalk/v2/api/resources/tides
    ]
 }
 ```
+
+### Tide table sources
+
+By default (`"source": "slackwater"`) everything above comes from Slackwater. Two other sources read published tide tables instead, and also give the French tidal coefficient:
+
+* `local` reads monthly files named `MM_YYYY.json` from `localTidesPath`, in the SHOM format: `{ "2026-11-09": [["tide.high", "04:05", "5.94m", "84"], ["tide.low", "10:31", "1.43m", "---"]] }`. Times are local to the station, in `localTidesTimezone` or, when it is empty, the timezone of the nearest Slackwater station. `localStationName` overrides the published name, which defaults to the folder name. It works without a position.
+* `shom` loads the tables of the SHOM harbor nearest the vessel, with `shomApiKey`.
+
+```json
+{ "source": "local", "localTidesPath": "/home/node/.signalk/tides/larochelle", "period": 60 }
+```
+
+With these sources:
+
+* the height between two extremes follows a half cosine, the smooth form of the Rule of Twelfths, computed on absolute times so it stays right across midnight;
+* the `local` source does better when a Slackwater station is known (`defaultStation`, or the nearest one within 100 km): the height follows the shape predicted by that station, moved to go through each high and low water of the tables. Where the tables have a gap or have run out, the station's own highs and lows stand in, without a coefficient, on the zero of the newest table. The plugin status says when the tables end;
+* `environment.tide.coefficient` gives the coefficient of the nearest high water;
+* the `tides` resource returns one GeoJSON feature per day, keyed `urn:mrn:signalk:uuid:tides:<station>:<YYYY-MM-DD>`, whose `properties.extremes` are `{ "type": "High", "value": 5.89, "time": "2026-11-09T15:22:00.000Z", "coefficient": 84 }`. With a station, `properties.heights` gives the curve of the day: `{ "start": "2026-11-09T00:00:00.000Z", "step": 900, "values": [4.12, …] }`, `step` in seconds;
+* the Tides API routes and the web app still show Slackwater predictions.
+
+For every source, `period` (minutes, default 60) reloads the forecast on a schedule, so an installation without GPS keeps upcoming extremes.
 
 ### Chart plotter widget
 
