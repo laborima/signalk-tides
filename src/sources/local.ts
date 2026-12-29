@@ -117,9 +117,9 @@ export default function createLocalSource(
 
       const zone = await resolveTimezone(position);
 
-      // One day back, so the height between midnight and the first extreme of the
-      // day is interpolated rather than guessed, and a week and a day ahead.
-      const start = new Date(time.getTime() - DAY_MS);
+      // Back to the turn before yesterday, which the tides resource starts from,
+      // and a week and a day ahead.
+      const start = new Date(time.getTime() - 2.5 * DAY_MS);
       const end = new Date(time.getTime() + 8 * DAY_MS);
       const months = new Set<string>();
       for (let t = start.getTime() - DAY_MS; t <= end.getTime() + DAY_MS; t += DAY_MS) {

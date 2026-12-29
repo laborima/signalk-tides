@@ -61,13 +61,16 @@ function heightsOf(predictor: TablePredictor, date: string): TideHeights {
   return { start: start.toISOString(), step: HEIGHT_STEP_S, values };
 }
 
-/** A week of tides from the start of the current UTC day. */
+/**
+ * A week of tides, from the start of the previous UTC day: the current day of a
+ * client east of Greenwich starts there.
+ */
 export function toResourceCollection(
   predictor: TablePredictor,
   sourceId: string,
   now: Date = new Date(),
 ): TideResourceCollection {
-  const start = new Date(`${now.toISOString().slice(0, 10)}T00:00:00Z`);
+  const start = new Date(Date.parse(`${now.toISOString().slice(0, 10)}T00:00:00Z`) - DAY_MS);
   const forecast = predictor.getExtremesPrediction({
     start,
     end: new Date(now.getTime() + 7 * DAY_MS),
